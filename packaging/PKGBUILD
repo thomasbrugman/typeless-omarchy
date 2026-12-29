@@ -6,8 +6,9 @@
 # the source repository is MIT.
 
 pkgname=typeless-omarchy-bin
-pkgver=2.2.1
-pkgrel=3
+# The Package workflow rewrites pkgver and sha256sums from the release it packages.
+pkgver=2.5.0
+pkgrel=1
 pkgdesc='Unofficial arm64 build of Typeless (AI voice dictation) for Omarchy/Hyprland'
 arch=('aarch64')
 url='https://github.com/thomasbrugman/typeless-omarchy'
@@ -21,11 +22,11 @@ depends=('acl' 'alsa-lib' 'at-spi2-core' 'cairo' 'dbus' 'expat' 'gcc-libs'
 optdepends=('ibus: VoiceIME integration'
             'libappindicator-gtk3: tray icon support')
 provides=('typeless')
-conflicts=('typeless' 'typeless-bin' 'typeless-omarchy' 'typeless-omarchy-bin')
+conflicts=('typeless' 'typeless-bin' 'typeless-omarchy')
 options=('!strip' '!debug')
 install=typeless-omarchy-bin.install
 source=("$url/releases/download/$pkgver/Typeless-$pkgver-arm64-omarchy.tar.zst")
-sha256sums=('3e1bbcbce4715dff7597c3b43d90ad0f6bedeb7163745f92211cbf1248ac52fc')
+sha256sums=('841099bc8277e0d911f032f5fd33962000235d623a42b58793ba385e9e8e4dae')
 
 package() {
   local bundle="$srcdir/Typeless-$pkgver-arm64-omarchy"

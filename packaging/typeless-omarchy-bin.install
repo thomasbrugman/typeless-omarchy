@@ -14,7 +14,9 @@ The Hyprland window rules for the floating bar ship in
 with:
 
   install -Dm644 /usr/share/typeless-omarchy/hypr/typeless.lua ~/.config/hypr/typeless.lua
-  echo 'require("hypr.typeless")' >> ~/.config/hypr/hyprland.lua
+  grep -q 'require("hypr.typeless")' ~/.config/hypr/hyprland.lua 2>/dev/null ||
+    echo 'require("hypr.typeless")' >> ~/.config/hypr/hyprland.lua
+  hyprctl reload
 
 This build replaces the x64 helpers with arm64 reimplementations, so the
 in-app updater is disabled; updates come from pacman.
