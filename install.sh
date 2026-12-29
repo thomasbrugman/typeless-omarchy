@@ -59,7 +59,7 @@ echo "Installed Typeless $(cat "$DEST/.typeless-omarchy-version" 2>/dev/null) to
 if [ "$HYPR" = 1 ]; then
   conf=$HOME/.config/hypr
   install -Dm644 config/hypr/typeless.lua "$conf/typeless.lua"
-  if ! grep -q 'require("hypr.typeless")' "$conf/hyprland.lua"; then
+  if [ ! -f "$conf/hyprland.lua" ] || ! grep -q 'require("hypr.typeless")' "$conf/hyprland.lua"; then
     printf '\n-- Typeless (typeless-omarchy)\nrequire("hypr.typeless")\n' >> "$conf/hyprland.lua"
   fi
   if command -v hyprctl >/dev/null && hyprctl version >/dev/null 2>&1; then

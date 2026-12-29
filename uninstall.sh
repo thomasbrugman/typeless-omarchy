@@ -15,10 +15,17 @@ rm -f "$HOME/.local/bin/typeless" "$HOME/.local/bin/typeless-mic-button" \
   "$HOME/.config/autostart/typeless.desktop"
 systemctl --user daemon-reload 2>/dev/null || true
 
+if [ -d "$HOME/.local/share/icons/hicolor" ]; then
+  find "$HOME/.local/share/icons/hicolor" -type f -path '*/apps/typeless.png' -delete
+  gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
+fi
+
 conf=$HOME/.config/hypr
 if [ -f "$conf/typeless.lua" ]; then
   rm -f "$conf/typeless.lua"
-  sed -i '/^-- Typeless (typeless-omarchy)$/d; /^require("hypr.typeless")$/d' "$conf/hyprland.lua"
+  if [ -f "$conf/hyprland.lua" ]; then
+    sed -i '/^-- Typeless (typeless-omarchy)$/d; /^require("hypr.typeless")$/d' "$conf/hyprland.lua"
+  fi
   hyprctl reload >/dev/null 2>&1 || true
 fi
 
