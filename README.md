@@ -235,6 +235,10 @@ opens input devices that exist when it starts: start Wispr after the watcher
   its rules. Manual install: run `./install.sh --hyprland`. Pacman install:
   enable `/usr/share/typeless-omarchy/hypr/typeless.lua` as shown by the
   post-install message. Then restart Typeless.
+- **Frosted/blurred rectangle over the screen:** the floating-bar rule is from
+  an older install without `no_blur = true`, so Hyprland blurs the transparent
+  750x500 canvas. Update `~/.config/hypr/typeless.lua` (re-run
+  `./install.sh --hyprland`, or update the package) and reload Hyprland.
 - **App exits at start with `BadWindow`:** it's running on native Wayland; check
   that `patches/20-force-x11.sh` was applied (rebuild).
 - **`AT-SPI helper did not exit` or a missing native library on 2.5.0:** rebuild

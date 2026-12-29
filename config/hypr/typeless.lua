@@ -3,12 +3,15 @@
 
 -- Floating bar: a transparent 750x500 XWayland canvas that Typeless positions
 -- itself (bottom-centre) with the pill drawn inside, so no move rule. Keep it
--- on every workspace, undecorated, and out of focus and default opacity.
+-- on every workspace, undecorated, out of focus, default opacity, and out of
+-- the compositor's blur: the canvas is transparent, so blurring it frosts the
+-- whole 750x500 rectangle over whatever is behind it.
 o.window({ class = "^Typeless-floating-bar$" }, {
   float = true,
   pin = true,
   decorate = false,
   no_shadow = true,
+  no_blur = true,
   no_focus = true,
   tag = "-default-opacity",
 })
