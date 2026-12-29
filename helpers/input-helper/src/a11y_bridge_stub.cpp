@@ -20,3 +20,8 @@ void Shutdown() {}
 
 }  // namespace A11yBridge
 }  // namespace InputHelper
+
+extern "C" __attribute__((visibility("default"))) int typeless_shutdown_a11y_client()
+{
+    return 1;
+}

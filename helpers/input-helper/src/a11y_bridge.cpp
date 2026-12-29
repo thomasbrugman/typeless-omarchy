@@ -70,3 +70,16 @@ void Shutdown()
 
 }  // namespace A11yBridge
 }  // namespace InputHelper
+
+// 2.5.0 app ABI: called when Electron shuts the Linux native runtime down.
+// Terminates the typeless-atspi-helper owned by this process and reports 1
+// (the app throws "AT-SPI helper did not exit" when it is not 1).
+extern "C" __attribute__((visibility("default"))) int typeless_shutdown_a11y_client()
+{
+    try {
+        bool stopped = LinuxShared::A11y::Client::Instance().TerminateHelper();
+        return stopped ? 1 : 0;
+    } catch (...) {
+        return 0;
+    }
+}

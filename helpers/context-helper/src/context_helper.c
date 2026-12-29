@@ -16,6 +16,7 @@
 //   char *getFocusedVisibleText(int maxLength, int timeoutMs)  plain text
 //   void  getFocusedVisibleTextAsync(int, int, void (*cb)(const char *))
 //   int   setFocusedWindowEnhancedUserInterface(void)          1 ok, -1 no a11y bus, -2 failed
+//   int   typeless_shutdown_a11y_client(void)               1 (2.5.0 app shutdown hook)
 //
 // Async variants return immediately; the work runs on our own threads and the
 // callback is invoked exactly once from that thread (koffi relays callbacks
@@ -26,6 +27,7 @@
 // delivered once cleanup_context_helper() has begun (same as the original).
 #define _GNU_SOURCE
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,7 +41,7 @@
 
 typedef void (*str_cb)(const char *);
 
-static volatile int g_shutting_down;
+static atomic_int g_shutting_down;
 
 enum { K_APP, K_ELEM, K_RELATED, K_VISIBLE, K_WARMUP, K_ENABLE };
 
@@ -90,7 +92,7 @@ static char *evicted_payload(int kind) {
 }
 
 static void deliver(str_cb cb, char *s) {
-    if (cb && s && !g_shutting_down) cb(s);
+    if (cb && s && !atomic_load(&g_shutting_down)) cb(s);
     free(s);
 }
 
@@ -109,7 +111,7 @@ static void *worker_main(void *arg) {
             if (k->kind == j->kind) evict = true;
         pthread_mutex_unlock(&w->mu);
         if (evict) deliver(j->cb, evicted_payload(j->kind));
-        else if (!g_shutting_down) {
+        else if (!atomic_load(&g_shutting_down)) {
             char *s = run_job(j);
             if (j->cb) {
                 if (!s) s = evicted_payload(j->kind);
@@ -160,7 +162,7 @@ static worker *worker_get(worker **slot, const char *name) {
 }
 
 static void post(worker **slot, const char *name, int kind, int a, int b, int c, str_cb cb) {
-    if (g_shutting_down) return; // original: silently ignored while shutting down
+    if (atomic_load(&g_shutting_down)) return; // original: silently ignored while shutting down
     worker *w = worker_get(slot, name);
     job *j = calloc(1, sizeof *j);
     if (!w || !j) {
@@ -228,12 +230,12 @@ static void worker_stop(worker **slot) {
 EXPORT const char *context_say_hello(void) { return "Hello from Context Helper Linux Implementation!"; }
 
 EXPORT void initialize_context_helper(void) {
-    g_shutting_down = 0;
+    atomic_store(&g_shutting_down, 0);
     warmup_once();
 }
 
 EXPORT void cleanup_context_helper(void) {
-    g_shutting_down = 1;
+    atomic_store(&g_shutting_down, 1);
     worker_stop(&g_wapp);
     worker_stop(&g_wa11y);
     worker_stop(&g_wvis);
@@ -253,7 +255,7 @@ EXPORT char *getFocusedAppInfo(void) {
 }
 
 EXPORT void getFocusedAppInfoAsync(str_cb cb) {
-    if (!cb || g_shutting_down) return;
+    if (!cb || atomic_load(&g_shutting_down)) return;
     warmup_once();
     post(&g_wapp, "ctxh-app", K_APP, 0, 0, 0, cb);
 }
@@ -261,7 +263,7 @@ EXPORT void getFocusedAppInfoAsync(str_cb cb) {
 EXPORT char *getFocusedElementInfo(void) { return a11y_focus_snapshot_json(300); }
 
 EXPORT void getFocusedElementInfoAsync(str_cb cb) {
-    if (!cb || g_shutting_down) return;
+    if (!cb || atomic_load(&g_shutting_down)) return;
     post(&g_wa11y, "ctxh-a11y", K_ELEM, 0, 0, 0, cb);
 }
 
@@ -270,15 +272,22 @@ EXPORT char *getFocusedElementRelatedContent(int before, int after, int timeout_
 }
 
 EXPORT void getFocusedElementRelatedContentAsync(int before, int after, int timeout_ms, str_cb cb) {
-    if (!cb || g_shutting_down) return;
+    if (!cb || atomic_load(&g_shutting_down)) return;
     post(&g_wa11y, "ctxh-a11y", K_RELATED, before, after, timeout_ms, cb);
 }
 
 EXPORT char *getFocusedVisibleText(int max_len, int timeout_ms) { return a11y_visible_text(max_len, timeout_ms); }
 
 EXPORT void getFocusedVisibleTextAsync(int max_len, int timeout_ms, str_cb cb) {
-    if (!cb || g_shutting_down) return;
+    if (!cb || atomic_load(&g_shutting_down)) return;
     post(&g_wvis, "ctxh-vis", K_VISIBLE, max_len, timeout_ms, 0, cb);
+}
+
+// 2.5.0 app ABI: called when Electron shuts the Linux native runtime down.
+// This library talks to the AT-SPI bus in-process, so close its connection.
+EXPORT int typeless_shutdown_a11y_client(void) {
+    a11y_shutdown();
+    return 1;
 }
 
 EXPORT int setFocusedWindowEnhancedUserInterface(void) {
@@ -286,7 +295,7 @@ EXPORT int setFocusedWindowEnhancedUserInterface(void) {
     // fetch. Never block it: (re)assert org.a11y.Status on the a11y worker,
     // which runs FIFO, so it still happens before the element queries that
     // follow. The return value reflects the last known state (the app ignores it).
-    if (g_shutting_down) return -1;
+    if (atomic_load(&g_shutting_down)) return -1;
     warmup_once();
     post(&g_wa11y, "ctxh-a11y", K_ENABLE, 0, 0, 0, NULL);
     return a11y_enable_status_code();

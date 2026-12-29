@@ -7,7 +7,7 @@
 #   3. apply patches/ to app.asar (updater off, forced XWayland)
 # Result: stage/Typeless, installed by ./install.sh.
 #
-# Usage: ./build.sh [typeless-version]      (default: the version tested here)
+# Usage: ./build.sh [typeless-version]      (default: the newest version on the update feed)
 #        SKIP_HELPERS=1 ./build.sh           reuse helpers/out from a previous run
 set -euo pipefail
 shopt -s nullglob
@@ -30,9 +30,14 @@ WORK=$ROOT/work
 log() { printf '\n==> %s\n' "$*"; }
 
 [ "$(uname -m)" = aarch64 ] || echo "warning: this port targets aarch64; building on $(uname -m)" >&2
-for tool in curl bsdtar npx python3 gcc g++ pkg-config sha256sum sha512sum; do
+for tool in curl bsdtar npx python3 sha256sum sha512sum; do
   command -v "$tool" >/dev/null || { echo "missing required tool: $tool (see README)" >&2; exit 1; }
 done
+if [ -z "${SKIP_HELPERS:-}" ]; then
+  for tool in gcc g++ make pkg-config wayland-scanner; do
+    command -v "$tool" >/dev/null || { echo "missing required tool: $tool (see README)" >&2; exit 1; }
+  done
+fi
 
 # 1. Helpers ---------------------------------------------------------------
 if [ -z "${SKIP_HELPERS:-}" ]; then
@@ -43,6 +48,7 @@ if [ -z "${SKIP_HELPERS:-}" ]; then
   helpers/context-helper/build.sh
   helpers/util-helper/build.sh
   helpers/libopusenc/build.sh
+  helpers/libopuschunk/build.sh
 fi
 
 # 2. Upstream package --------------------------------------------------------
@@ -76,8 +82,10 @@ if [ ! -f "dl/$EZIP" ]; then
   log "Downloading $EZIP"
   curl -fL --retry 3 -o "dl/$EZIP" "https://github.com/electron/electron/releases/download/v$ELECTRON/$EZIP"
 fi
-curl -fsSL "https://github.com/electron/electron/releases/download/v$ELECTRON/SHASUMS256.txt" \
-  | grep " \*\?$EZIP\$" | sed 's/ \*/  /' | (cd dl && sha256sum -c -)
+ELECTRON_SUM=$(curl -fsSL "https://github.com/electron/electron/releases/download/v$ELECTRON/SHASUMS256.txt" \
+  | awk -v f="$EZIP" '$2 == f || $2 == "*" f { print; exit }')
+[ -n "$ELECTRON_SUM" ] || { echo "no checksum for $EZIP in Electron's SHASUMS256.txt" >&2; exit 1; }
+(cd dl && printf '%s\n' "$ELECTRON_SUM" | sed 's/ \*/  /' | sha256sum -c -)
 
 # 3. Assemble ----------------------------------------------------------------
 log "Assembling stage/Typeless"

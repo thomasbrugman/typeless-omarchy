@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the arm64 typeless-atspi-helper and copies it next to every lib
-# that spawns it. Usage: ./build.sh [test]
+# Builds the arm64 typeless-atspi-helper and installs it next to
+# libInputHelper.so (the only helper that spawns it). Usage: ./build.sh [test]
 #   test  - also build test/a11y_client_test (client-module smoke test)
 set -euo pipefail
 
@@ -34,25 +34,35 @@ for src in "${HELPER_C[@]}"; do
     OBJS+=("$obj")
 done
 
-"$CXX" -pie -Wl,-z,relro,-z,now -Wl,--as-needed -o "$OUT_DIR/typeless-atspi-helper" \
+"$CXX" -pie -Wl,-z,max-page-size=65536 -Wl,-z,relro,-z,now -Wl,--as-needed -o "$OUT_DIR/typeless-atspi-helper" \
     "${OBJS[@]}" "${PKG_LIBS[@]}" -ldl -lpthread
 echo "built $OUT_DIR/typeless-atspi-helper"
 
-for mod in input-helper context-helper util-helper; do
-    dest="$OUT_ROOT/$mod/$ARCH_DIR"
-    mkdir -p "$dest"
-    install -m 0755 "$OUT_DIR/typeless-atspi-helper" "$dest/typeless-atspi-helper"
-    echo "copied -> $dest/typeless-atspi-helper"
-done
+"$CC" -O2 -g -fPIC -shared -fvisibility=hidden -Wall -Wextra -fstack-protector-strong \
+    -D_FORTIFY_SOURCE=2 \
+    -Wl,-soname,libtypeless-runtime.so -Wl,-z,max-page-size=65536 -Wl,-z,relro,-z,now \
+    -Wl,--as-needed -o "$OUT_DIR/libtypeless-runtime.so" "$HERE/libtypeless-runtime.c" -pthread
+echo "built $OUT_DIR/libtypeless-runtime.so"
+
+dest="$OUT_ROOT/input-helper/$ARCH_DIR"
+mkdir -p "$dest"
+install -m 0755 "$OUT_DIR/typeless-atspi-helper" "$dest/typeless-atspi-helper"
+echo "copied -> $dest/typeless-atspi-helper"
 
 if [[ "${1:-}" == "test" ]]; then
     TEST_DIR="$HERE/test/build"
     mkdir -p "$TEST_DIR"
-    # The client module is what libInputHelper.so etc. compile in.
+    # The client module is what libInputHelper.so compiles in.
     CLIENT_SRCS=(a11y_client.cpp native_child.cpp a11y_ipc.cpp)
+    "$CC" -std=gnu11 "${COMMON_FLAGS[@]}" -c "$HERE/native_child_guard.c" \
+        -o "$TEST_DIR/native_child_guard.o"
     "$CXX" -std=c++17 "${COMMON_FLAGS[@]}" -fvisibility=hidden -I"$HERE" \
         "$HERE/test/a11y_client_test.cpp" "${CLIENT_SRCS[@]/#/$HERE/}" \
-        -x c "$HERE/native_child_guard.c" -x none \
+        "$TEST_DIR/native_child_guard.o" \
         -o "$TEST_DIR/a11y_client_test" -ldl -lpthread
     echo "built $TEST_DIR/a11y_client_test"
+    "$CC" -O2 -Wall -Wextra "$HERE/test/runtime_test.c" \
+        -L"$OUT_DIR" -Wl,-rpath,"$OUT_DIR" -ltypeless-runtime -lpthread \
+        -o "$TEST_DIR/runtime_test"
+    echo "built $TEST_DIR/runtime_test"
 fi

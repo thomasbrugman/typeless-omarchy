@@ -121,7 +121,7 @@ static int64_t g_active_win_t;
 static pthread_mutex_t g_evt_mu = PTHREAD_MUTEX_INITIALIZER;   // event thread lifecycle
 static pthread_t g_evt;
 static bool g_evt_running;
-static volatile int g_evt_stop;
+static atomic_int g_evt_stop;
 
 // pid cache for unique bus names (unique names are never reused).
 #define PID_CACHE 256
@@ -397,7 +397,7 @@ static void pump_events(DBusConnection *c) {
 static void *events_main(void *arg) {
     (void)arg;
     pthread_setname_np(pthread_self(), "ctxh-a11y-ev");
-    while (!g_evt_stop) {
+    while (!atomic_load(&g_evt_stop)) {
         DBusConnection *c = conn_peek();
         if (!c) {
             struct timespec ts = {0, 200 * 1000000L};
@@ -433,7 +433,7 @@ static void *events_main(void *arg) {
 static void events_thread_start(void) {
     pthread_mutex_lock(&g_evt_mu);
     if (!g_evt_running) {
-        g_evt_stop = 0;
+        atomic_store(&g_evt_stop, 0);
         pthread_attr_t a;
         pthread_attr_init(&a);
         pthread_attr_setstacksize(&a, 256 * 1024);
@@ -468,7 +468,7 @@ void a11y_recover_after_resume(void) {
 void a11y_shutdown(void) {
     pthread_mutex_lock(&g_evt_mu);
     if (g_evt_running) {
-        g_evt_stop = 1;
+        atomic_store(&g_evt_stop, 1);
         struct timespec ts;
         clock_gettime(CLOCK_REALTIME, &ts);
         ts.tv_sec += 1;

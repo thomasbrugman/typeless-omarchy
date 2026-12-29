@@ -6,6 +6,7 @@
 #endif
 #include "native_child.h"
 
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
@@ -74,7 +75,7 @@ std::mutex g_mutex;                               // guards everything below
 int g_spawnedPid[3] = {-1, -1, -1};               // pid of the child we spawned
 std::chrono::steady_clock::time_point g_nextSpawnAt[3];  // spawn throttle
 bool g_nextSpawnAtSet[3] = {false, false, false};
-volatile bool g_respawnStopped[3] = {false, false, false};
+std::atomic<bool> g_respawnStopped[3] = {false, false, false};
 
 constexpr auto kSpawnThrottle = std::chrono::milliseconds(400);
 

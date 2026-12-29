@@ -346,10 +346,10 @@ std::string HandleSurroundingText(const A11yRequest &request, A11yError &error)
         return "{\"error\":\"Text collection changed\"}";
     }
     caret = std::clamp(caret, 0, count);
-    int beforeReq = std::max(0, request.beforeChars);
-    int afterReq = std::max(0, request.afterChars);
-    int beforeStart = std::max(0, caret - beforeReq);
-    int afterEnd = std::min(count, caret + afterReq);
+    int64_t beforeReq = std::max(0, request.beforeChars);
+    int64_t afterReq = std::max(0, request.afterChars);
+    int beforeStart = static_cast<int>(std::max<int64_t>(0, static_cast<int64_t>(caret) - beforeReq));
+    int afterEnd = static_cast<int>(std::min<int64_t>(count, static_cast<int64_t>(caret) + afterReq));
     int chunk = request.textReadLimits.maxCharsPerCall > 0 ? request.textReadLimits.maxCharsPerCall
                                                            : 5000;
     std::string before, after, full;
@@ -388,15 +388,6 @@ std::string HandleSurroundingText(const A11yRequest &request, A11yError &error)
 // Payload {"text":"..."}: text of SHOWING nodes of the active window (DFS,
 // labels/tables skipped as containers, password fields skipped), newline
 // separated, capped at maxLength characters (default 20000).
-size_t Utf8Length(const std::string &s)
-{
-    size_t n = 0;
-    for (unsigned char c : s)
-        if ((c & 0xC0) != 0x80)
-            ++n;
-    return n;
-}
-
 void AppendCapped(std::string &out, size_t &chars, size_t maxChars, const std::string &piece)
 {
     if (piece.empty() || chars >= maxChars)
@@ -437,8 +428,8 @@ std::string HandleVisibleText(const A11yRequest &request)
                 if (text != nullptr) {
                     int n = GetTextCharacterCount(text);
                     std::string piece;
-                    if (n > 0) {
-                        int want = static_cast<int>(std::min<size_t>(n, maxChars - chars));
+                    if (n > 0 && chars < maxChars) {
+                        int want = static_cast<int>(std::min<size_t>(static_cast<size_t>(n), maxChars - chars));
                         if (ReadAccessibleText(text, 0, want, perCall, piece))
                             AppendCapped(out, chars, maxChars, piece);
                     }
@@ -456,7 +447,6 @@ std::string HandleVisibleText(const A11yRequest &request)
     }
     if (window)
         g_object_unref(window);
-    (void)Utf8Length;
     return "{\"text\":" + Str(out) + "}";
 }
 

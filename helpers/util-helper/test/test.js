@@ -34,6 +34,7 @@ const f = {
   wmi: lib.func('queryWMIAsync', 'void', ['str', 'str', cbPtr]),
   deviceId: lib.func('getDeviceId', 'str', ['str']),
   a11y: lib.func('checkAccessibilityPermission', 'int', []),
+  shutdownA11y: lib.func('typeless_shutdown_a11y_client', 'int32_t', [], { async: true }),
   input: lib.func('checkInputDevicesPermission', 'int', []),
 };
 
@@ -140,6 +141,9 @@ const keepAlive = setInterval(() => {}, 1000);
   check(f.play('') === 0, 'playSoundFile("") -> 0');
 
   fs.rmSync(tmp, { recursive: true, force: true });
+  // --- 2.5.0 app shutdown hook ---
+  check(await f.shutdownA11y() === 1, 'typeless_shutdown_a11y_client');
+
   console.log(failures ? `${failures} FAILURE(S)` : 'ALL PASS');
   process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

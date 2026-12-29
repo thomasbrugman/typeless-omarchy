@@ -12,6 +12,7 @@
     recover_input_helper_after_resume;
     restore_voice_ime;
     testTSFFunction;
+    typeless_shutdown_a11y_client;
     warmup_voice_ime;
   local:
     *;

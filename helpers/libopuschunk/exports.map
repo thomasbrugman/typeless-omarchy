@@ -1,0 +1,11 @@
+{
+  global:
+    libopuschunk_session_create;
+    libopuschunk_session_set_complexity;
+    libopuschunk_session_encode_wav_chunk;
+    libopuschunk_session_destroy;
+    libopuschunk_estimate_output_size;
+    libopuschunk_version;
+  local:
+    *;
+};

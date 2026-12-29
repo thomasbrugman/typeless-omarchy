@@ -9,6 +9,11 @@ typedef void (*AudioMonitorCallback)(char*);
 
 UH_EXPORT const char* util_say_hello() { return "Hello from UtilHelper Linux shared library!"; }
 
+// 2.5.0 app ABI: called when Electron shuts the Linux native runtime down.
+// libUtilHelper does not spawn typeless-atspi-helper, so there is nothing to
+// stop; the app requires the export and a return value of 1.
+UH_EXPORT int typeless_shutdown_a11y_client() { return 1; }
+
 // Opens a URL / file / app name via xdg-open; 1 if xdg-open exited with 0.
 UH_EXPORT int launchApplicationByName(const char* name) {
   if (!name || !*name) return 0;

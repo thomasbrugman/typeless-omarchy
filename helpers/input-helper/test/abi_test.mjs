@@ -24,6 +24,7 @@ const f = {
   getSelectedTextAsync: lib.func('getSelectedTextAsync', 'void', [cbPtr], { async: true }),
   getCurrentInputStateAsync: lib.func('getCurrentInputStateAsync', 'void', [cbPtr], { async: true }),
   cleanup: lib.func('cleanup_input_helper', 'void', [], { async: true }),
+  shutdownA11y: lib.func('typeless_shutdown_a11y_client', 'int32_t', [], { async: true }),
   recover: lib.func('recover_input_helper_after_resume', 'void', []),
   warmup: lib.func('warmup_voice_ime', 'int32_t', [], { async: true }),
   restore: lib.func('restore_voice_ime', 'int32_t', [], { async: true }),
@@ -114,6 +115,10 @@ async function main() {
   console.log('     after cleanup getCurrentInputStateAsync ->', JSON.stringify(after));
   assert.equal(after.timedOut, false);
   console.log('ok   cleanup_input_helper; post-cleanup calls still resolve');
+
+  // 2.5.0 app ABI: the Linux runtime shutdown hook must exist and report 1.
+  assert.equal(await f.shutdownA11y(), 1);
+  console.log('ok   typeless_shutdown_a11y_client -> 1');
 }
 
 main().catch((e) => { console.error("FAIL", e); process.exitCode = 1; }).finally(() => process.exit());

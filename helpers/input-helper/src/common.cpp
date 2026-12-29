@@ -93,6 +93,9 @@ size_t Utf8CodePointCount(const std::string &text)
 
 std::string LimitTextLength(const std::string &text, size_t maxCodePoints, bool keepTail)
 {
+    if (maxCodePoints == 0) {
+        return std::string();
+    }
     std::vector<size_t> starts;
     starts.reserve(text.size());
     for (size_t i = 0; i < text.size();) {

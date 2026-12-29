@@ -115,10 +115,11 @@ void Client::BeginShutdown()
     DisconnectLocked();
 }
 
-void Client::TerminateHelper()
+bool Client::TerminateHelper()
 {
     BeginShutdown();
     NativeChild::Terminate(NativeChild::Kind::kAtspiHelper);
+    return true;
 }
 
 void Client::SetRetryAfterReadTimeout(bool enabled)

@@ -26,6 +26,7 @@ const f = {
   relAsync: lib.func('getFocusedElementRelatedContentAsync', 'void', ['int32_t', 'int32_t', 'int32_t', cbPtr], { async: true }),
   enhance: lib.func('setFocusedWindowEnhancedUserInterface', 'int32_t', []),
   cleanup: lib.func('cleanup_context_helper', 'void', [], { async: true }),
+  shutdownA11y: lib.func('typeless_shutdown_a11y_client', 'int32_t', [], { async: true }),
   recover: lib.func('recover_context_helper_after_resume', 'void', []),
   free: lib.func('free_string', 'void', ['void *']),
 };
@@ -92,5 +93,6 @@ console.log(`cleanup done in ${Math.round(performance.now() - t0)}ms`);
 // Calls after cleanup must not crash and must not call back.
 f.appAsync(koffi.register(() => console.log('UNEXPECTED callback after cleanup'), cbPtr));
 await new Promise((r) => setTimeout(r, 300));
+console.log('shutdown a11y ->', await f.shutdownA11y());
 console.log('done');
 process.exit(0);

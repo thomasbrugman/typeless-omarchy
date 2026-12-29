@@ -31,8 +31,9 @@ public:
     // Stops respawning and shuts the connection down (helper keeps running
     // until parent death / Terminate).
     void BeginShutdown();
-    // BeginShutdown() + NativeChild::Terminate(kAtspiHelper).
-    void TerminateHelper();
+    // BeginShutdown() + NativeChild::Terminate(kAtspiHelper). Returns true
+    // once the helper has been stopped (the x64 ABI returns bool).
+    bool TerminateHelper();
 
     // Generic call. request.id is assigned here; timeoutMs <= 0 becomes 300.
     // Transport failures come back as ok=false with error kDisabled

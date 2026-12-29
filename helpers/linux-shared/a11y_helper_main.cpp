@@ -78,14 +78,14 @@ int main()
     std::signal(SIGPIPE, SIG_IGN);
 
     if (TypelessNativeChildInstallParentDeathSignal() != 0) {
-        std::fwrite("typeless-atspi-helper: parent already gone\n", 1, 43, stderr);
+        std::fputs("typeless-atspi-helper: parent already gone\n", stderr);
         return 0;
     }
 
     LinuxShared::NativeChild::TryLeaveAppArmorConfinement();
 
     if (!LinuxShared::AtspiApi::Load()) {
-        std::fwrite("typeless-atspi-helper: failed to load libatspi.so.0\n", 1, 52, stderr);
+        std::fputs("typeless-atspi-helper: failed to load libatspi.so.0\n", stderr);
         return 1;
     }
 
@@ -93,7 +93,7 @@ int main()
     if (TypelessNativeChildClaimInstanceLock("typeless-atspi", &alreadyRunning) != 0) {
         if (alreadyRunning)
             return 0;  // another helper for this user is serving
-        std::fwrite("typeless-atspi-helper: instance lock failed\n", 1, 44, stderr);
+        std::fputs("typeless-atspi-helper: instance lock failed\n", stderr);
         return 1;
     }
 
@@ -104,7 +104,7 @@ int main()
                                                      g_socketPath, sizeof g_socketPath, g_pidPath,
                                                      sizeof g_pidPath);
     if (g_listenFd < 0) {
-        std::fwrite("typeless-atspi-helper: listen socket failed\n", 1, 44, stderr);
+        std::fputs("typeless-atspi-helper: listen socket failed\n", stderr);
         TypelessNativeChildReleaseListenSocket(g_listenFd, g_socketPath, g_pidPath);
         return 1;
     }

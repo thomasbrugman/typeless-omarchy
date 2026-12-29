@@ -18,7 +18,7 @@ LIBS_PKG="$(pkg-config --libs $PKGS)"
   $CFLAGS_PKG \
   "$HERE"/src/*.cpp \
   -o "$OUT_DIR/libUtilHelper.so" \
-  -Wl,-soname,libUtilHelper.so -Wl,-z,defs -Wl,-z,now -Wl,-z,relro -Wl,--as-needed \
+  -Wl,-soname,libUtilHelper.so -Wl,-z,defs -Wl,-z,max-page-size=65536 -Wl,-z,now -Wl,-z,relro -Wl,--as-needed \
   -Wl,-rpath,'$ORIGIN' \
   $LIBS_PKG -pthread
 
