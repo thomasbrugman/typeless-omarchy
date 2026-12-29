@@ -2,6 +2,8 @@ name: Release
 
 # Builds the latest Typeless release for aarch64 and publishes it with the same
 # version number Typeless uses, so tag 3.0 here means Typeless 3.0 upstream.
+# A newly published release is then handed to the Package workflow (a release
+# created with GITHUB_TOKEN does not trigger `on: release` workflows itself).
 on:
   schedule:
     - cron: '23 */6 * * *'
@@ -14,6 +16,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: release
@@ -22,6 +26,9 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-24.04-arm
+    outputs:
+      publish: ${{ steps.upstream.outputs.publish }}
+      version: ${{ steps.upstream.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -128,8 +135,9 @@ jobs:
           sudo pacman -Sy && omarchy pkg add typeless-omarchy-bin
           \`\`\`
 
-          Log out and back in once if \`input\` group membership changed, then launch
-          Typeless, sign in, and bind the Dictate shortcut in the app.
+          Then launch Typeless, sign in, and bind the Dictate shortcut in the app.
+          The package ships udev rules that grant the seat user access to the
+          input devices and \`/dev/uinput\`.
 
           > [!NOTE]
           > posted on behalf of thomasbrugman by deepseek/deepseek-v4.1-flash in command-code with default
@@ -143,3 +151,14 @@ jobs:
         if: failure()
         run: |
           echo "::error::arm64 build of ${{ steps.upstream.outputs.version }} failed; check whether the upstream bundle layout changed and the patches in patches/ need updating"
+
+  package:
+    needs: release
+    if: needs.release.outputs.publish == 'true'
+    uses: ./.github/workflows/package.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

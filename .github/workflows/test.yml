@@ -1,0 +1,73 @@
+name: Tests
+
+# Builds the arm64 helper libraries and runs their headless tests. The tests
+# that need a real desktop session (keyboard/uinput, PulseAudio, Hyprland)
+# are listed in the README and run locally.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  helpers:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config autoconf automake libtool \
+            libdbus-1-dev libglib2.0-dev libatspi2.0-dev libpulse-dev \
+            libsecret-1-dev libwayland-dev libwayland-bin wayland-protocols \
+            libarchive-tools curl python3 python3-dbus python3-gi \
+            at-spi2-core dbus dbus-x11 ffmpeg
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install test dependencies
+        run: |
+          set -euo pipefail
+          for f in helpers/*/test/package.json; do
+            (cd "$(dirname "$f")" && npm ci --ignore-scripts --no-audit --no-fund)
+          done
+
+      - name: Build helpers
+        run: |
+          set -euo pipefail
+          helpers/linux-shared/build.sh test
+          helpers/input-helper/build.sh
+          helpers/keyboard-helper/build.sh
+          helpers/context-helper/build.sh
+          helpers/util-helper/build.sh
+          helpers/libopusenc/build.sh
+          helpers/libopuschunk/build.sh
+
+      - name: Run tests
+        run: |
+          set -euo pipefail
+          ./helpers/linux-shared/test/build/a11y_client_test codec
+          ./helpers/linux-shared/test/build/runtime_test
+          node helpers/input-helper/test/abi_test.mjs
+          node helpers/libopusenc/test/test.js
+          node helpers/libopuschunk/test/test.js
+          node helpers/util-helper/test/a11y_test.js
+          # The context helper talks to the session AT-SPI bus; a private D-Bus
+          # session activates org.a11y.Bus when at-spi2-core is installed.
+          dbus-run-session -- bash -c '
+            set -euo pipefail
+            node helpers/context-helper/test/harness.mjs
+            node helpers/context-helper/test/edge.mjs
+            node helpers/context-helper/test/poll.mjs 3
+          '

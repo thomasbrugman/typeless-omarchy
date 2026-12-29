@@ -3,9 +3,17 @@ name: Package
 # Turns each published release into an Arch package and publishes it as a
 # pacman repository on GitHub Pages, so the app installs and upgrades through
 # pacman (and therefore through `omarchy pkg add`).
+#
+# Called by the Release workflow after it publishes a new version (a release
+# created with GITHUB_TOKEN does not trigger `on: release` workflows), and
+# runnable by hand to (re)package any published release.
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      version:
+        description: Release tag to package (defaults to the newest release)
+        required: false
+        type: string
   workflow_dispatch:
     inputs:
       version:
@@ -36,10 +44,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_VERSION: ${{ inputs.version }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          version=${INPUT_VERSION:-${RELEASE_TAG:-}}
+          version=${INPUT_VERSION:-}
           if [ -z "$version" ]; then
             version=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
           fi
