@@ -74,6 +74,25 @@ jobs:
           sha=$(sha256sum "build/$asset" | cut -d' ' -f1)
           sed -i "s/^pkgver=.*/pkgver=${VERSION}/" build/PKGBUILD
           sed -i "s/^sha256sums=(.*/sha256sums=('${sha}')/" build/PKGBUILD
+          # A plain landing page, so the repository URL is not a 404. Written
+          # before the container run: the container's builder user owns
+          # build/public, so the runner user could not create files in it later.
+          cat > build/index.html <<EOF
+          <!doctype html>
+          <html lang="en">
+          <head><meta charset="utf-8"><title>typeless-omarchy pacman repository</title></head>
+          <body>
+          <h1>typeless-omarchy pacman repository</h1>
+          <p>Unofficial arm64 builds of Typeless for Omarchy/Hyprland. Latest packaged release: <code>${VERSION}</code>.</p>
+          <p>Add this repository to <code>/etc/pacman.conf</code>:</p>
+          <pre>[typeless-omarchy]
+          SigLevel = Optional TrustAll
+          Server = https://thomasbrugman.github.io/typeless-omarchy</pre>
+          <p>Then run <code>sudo pacman -Sy &amp;&amp; omarchy pkg add typeless-omarchy-bin</code>.</p>
+          <p>Source and manual downloads: <a href="https://github.com/thomasbrugman/typeless-omarchy">github.com/thomasbrugman/typeless-omarchy</a>.</p>
+          </body>
+          </html>
+          EOF
           # makepkg refuses to run as root, so build as a throwaway user inside a
           # native aarch64 Arch userspace and hand the results back on the volume.
           docker run --rm -v "$PWD/build:/build" -w /build \
@@ -90,24 +109,8 @@ jobs:
               for f in typeless-omarchy.db typeless-omarchy.files; do
                 [ -L "$f" ] && cp --remove-destination "$(readlink -f "$f")" "$f"
               done
+              mv /build/index.html /build/public/index.html
             '
-          # A plain landing page, so the repository URL is not a 404.
-          cat > build/public/index.html <<EOF
-          <!doctype html>
-          <html lang="en">
-          <head><meta charset="utf-8"><title>typeless-omarchy pacman repository</title></head>
-          <body>
-          <h1>typeless-omarchy pacman repository</h1>
-          <p>Unofficial arm64 builds of Typeless for Omarchy/Hyprland. Latest packaged release: <code>${VERSION}</code>.</p>
-          <p>Add this repository to <code>/etc/pacman.conf</code>:</p>
-          <pre>[typeless-omarchy]
-          SigLevel = Optional TrustAll
-          Server = https://thomasbrugman.github.io/typeless-omarchy</pre>
-          <p>Then run <code>sudo pacman -Sy &amp;&amp; omarchy pkg add typeless-omarchy-bin</code>.</p>
-          <p>Source and manual downloads: <a href="https://github.com/thomasbrugman/typeless-omarchy">github.com/thomasbrugman/typeless-omarchy</a>.</p>
-          </body>
-          </html>
-          EOF
           ls -lh build/public
 
       - uses: actions/configure-pages@v6
