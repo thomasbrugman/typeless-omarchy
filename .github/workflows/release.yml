@@ -112,35 +112,73 @@ jobs:
           cat > notes.md <<EOF
           Unofficial arm64 (aarch64) build of Typeless $VERSION for Omarchy and Hyprland.
 
-          The bundle is Typeless $VERSION, taken from the vendor's own package and
-          checked against the sha512 on their update feed. The x64 Electron runtime
-          is replaced with the matching arm64 build, and the native helpers are
-          the arm64 reimplementations in this repository. Typeless itself is
-          proprietary and isn't part of the source here.
+          ## About this build
 
-          ## Install
+          This release contains the vendor-supplied Typeless $VERSION Linux package with:
 
+          - the matching arm64 Electron runtime in place of the x86-64 runtime
+          - arm64 reimplementations of Typeless's native Linux helpers, built from this repository
+          - the XWayland and updater patches in \`patches/\`
+
+          The upstream package is downloaded from Typeless's update feed and verified
+          against the feed's SHA-512 digest during the build. Typeless itself is
+          proprietary and is not included in this repository. This project is unofficial
+          and is not affiliated with or endorsed by Typeless.
+
+          ## Installation
+
+          ### pacman (recommended)
+
+          Add this repository to \`/etc/pacman.conf\` once:
+
+          \`\`\`ini
+          [typeless-omarchy]
+          SigLevel = Optional TrustAll
+          Server = https://thomasbrugman.github.io/typeless-omarchy
           \`\`\`
-          gh release download $VERSION --repo ${{ github.repository }} --pattern '*.tar.zst' --pattern SHA256SUMS
+
+          Then install or upgrade with:
+
+          \`\`\`bash
+          sudo pacman -Sy
+          omarchy pkg add typeless-omarchy-bin
+          \`\`\`
+
+          Future updates arrive with \`omarchy update\` or \`pacman -Syu\`. The package
+          installs udev rules that grant the logged-in seat user access to
+          \`/dev/input/event*\` and \`/dev/uinput\`, so no group changes are needed.
+
+          ### Manual installation
+
+          \`\`\`bash
+          gh release download $VERSION --repo ${{ github.repository }} \\
+            --pattern '*.tar.zst' --pattern SHA256SUMS
           sha256sum -c SHA256SUMS
           tar --zstd -xf $ASSET
           cd ${ASSET%.tar.zst}
           ./install.sh --hyprland
           \`\`\`
 
-          Installing through pacman is the easier way to keep it updated:
+          \`./install.sh --hyprland\` installs the app and the Hyprland window rules for
+          the floating bar. Use \`./install.sh --all\` to also install the optional
+          mic-button watcher, or \`./uninstall.sh --purge\` to remove everything.
 
-          \`\`\`
-          printf '\n[typeless-omarchy]\nSigLevel = Optional TrustAll\nServer = https://thomasbrugman.github.io/typeless-omarchy\n' | sudo tee -a /etc/pacman.conf
-          sudo pacman -Sy && omarchy pkg add typeless-omarchy-bin
-          \`\`\`
+          ## First launch
 
-          Then launch Typeless, sign in, and bind the Dictate shortcut in the app.
-          The package ships udev rules that grant the seat user access to the
-          input devices and \`/dev/uinput\`.
+          1. Start Typeless from your application launcher.
+          2. Sign in with your Typeless account.
+          3. Bind the **Dictate** shortcut in the app.
+          4. If the floating bar is not positioned correctly after a manual install,
+             run \`hyprctl reload\`.
 
-          > [!NOTE]
-          > posted on behalf of thomasbrugman by deepseek/deepseek-v4.1-flash in command-code with default
+          ## Notes
+
+          - The in-app updater is disabled because Typeless only publishes x86-64
+            Linux packages. Updates come from pacman or a newer arm64 release.
+          - The app runs under XWayland because the floating bar positions itself with
+            Xlib.
+          - Diagnostics: start \`/opt/Typeless/typeless\` (pacman) or
+            \`~/.local/opt/Typeless/typeless\` (manual install) from a terminal.
           EOF
           gh release create "$VERSION" "$ASSET" SHA256SUMS \
             --title "$VERSION" \
