@@ -1,28 +1,22 @@
 # typeless-omarchy
 
-> **Fork status.** Upstream describes this port as shelved, but it still builds:
-> `./build.sh` now reads the current release from Typeless's update feed and
-> verifies the `.deb` against the feed's sha512, so it tracks the latest version
-> without edits. The XWayland patch is also version-agnostic, unlike upstream's
-> which pinned the 2.2.0 entry chunk name. Verified building 2.2.1 on
-> aarch64/Omarchy (Hyprland 0.57). Pin a release with `./build.sh 2.2.1` or
-> `TYPELESS_VERSION=2.2.1`; if a future release changes the bundle layout the
-> patches fail loudly rather than shipping a half-ported app.
->
-> **Upstream status (2026-10-02).** Typeless is not installed; Wispr Flow is the
-> dictation app in use. Build outputs (`work/`, `stage/`, `dl/`) have been removed;
-> rebuild with the instructions below (`./build.sh`) if this is ever picked up again.
-
-An unofficial arm64 Linux port of [Typeless](https://www.typeless.com), the AI
-voice-dictation app, for Omarchy / Hyprland on aarch64 machines.
+An unofficial arm64 (aarch64) Linux port of [Typeless](https://www.typeless.com),
+the AI voice-dictation app, for Omarchy / Hyprland.
 
 Typeless only ships an x64 `.deb` for Linux. The app is Electron, so most of it
-runs anywhere once its runtime is swapped, but it loads six closed-source x64
-native helpers in-process. On a 16K-page kernel (Apple silicon) x86 emulation
-isn't an option, so this repo contains **interoperable arm64
-reimplementations** of those helpers (behaviour reconstructed from the x64
-binaries for interoperability), plus the scripts that turn the official
-download into a working arm64 install.
+runs anywhere once its runtime is swapped, but it loads closed-source x64 native
+helpers in-process. On a 16K-page kernel (Apple silicon) x86 emulation isn't an
+option, so this repo contains **interoperable arm64 reimplementations** of those
+helpers (behaviour reconstructed from the x64 binaries for interoperability),
+plus the scripts that turn the official download into a working arm64 install.
+
+The build tracks Typeless's newest release automatically: `./build.sh` reads the
+current version from Typeless's update feed, downloads the official `.deb` and
+verifies it against the feed's sha512, swaps in the matching arm64 Electron
+runtime, rebuilds the native modules, and patches the app bundle. If a future
+release changes the bundle layout, the patches fail loudly rather than shipping a
+half-ported app. Pin a release with `./build.sh 2.5.0` or
+`TYPELESS_VERSION=2.5.0`.
 
 **No Typeless code or binaries are in this repo.** `build.sh` downloads the official
 package from Typeless's own update feed at build time (verified against the
@@ -38,38 +32,46 @@ feed's sha512) and assembles the port locally. Not affiliated with Typeless.
 Then open Typeless from the launcher and sign in.
 
 `./install.sh` without flags installs only the app. `--hyprland` adds the
-window rules, `--mic-button[=<source>]` adds the USB-mic button watcher.
-`./uninstall.sh` removes everything (`--purge` also deletes
-`~/.config/Typeless`).
+window rules, `--mic-button[=<source>]` adds the USB-mic button watcher (see
+below), and `--all` adds both.
+
+`./uninstall.sh` removes the app, launcher entries, Hyprland rules, the
+mic-button service and the installed icons; add `--purge` to also delete
+`~/.config/Typeless` (sign-in, history, settings).
 
 ## Prebuilt releases
 
-[`.github/workflows/release.yml`](.github/workflows/release.yml) checks Typeless's
-update feed every 6 hours and, when a version it has not published yet appears,
-builds it on an aarch64 runner and publishes a release with **the same version
-number Typeless uses** (upstream `3.0` → release tag `3.0`). The `.deb` is still
-fetched from the vendor and checked against the feed's sha512; only the arm64
-runtime and helpers are ours.
+[`.github/workflows/release.yml`](.github/workflows/release.yml) checks
+Typeless's update feed every 6 hours and, when a version it has not published
+yet appears, builds it on an aarch64 runner and publishes a release with **the
+same version number Typeless uses** (upstream `3.0` → release tag `3.0`). The
+`.deb` is still fetched from the vendor and checked against the feed's sha512;
+only the arm64 runtime and helpers are ours.
+
+Installing a published build means no toolchain and no compile:
+
+```bash
+gh release download --pattern 'Typeless-*-arm64-omarchy.tar.zst' --pattern SHA256SUMS
+sha256sum -c SHA256SUMS
+tar --zstd -xf Typeless-*-arm64-omarchy.tar.zst
+cd Typeless-*-arm64-omarchy
+./install.sh --hyprland
+```
+
+`gh release download` with no tag downloads the latest release. A newly
+published release is then handed to
+[`.github/workflows/package.yml`](.github/workflows/package.yml), which builds
+the Arch package and deploys the pacman repository (see below).
 
 That builds on Typeless's code without anyone watching, so treat a red run as
 "upstream changed something": the patches in `patches/` assert on the bundle
 layout they expect and fail loudly rather than shipping a half-ported app.
 
-Installing a published build means no toolchain and no compile:
-
-```bash
-gh release download 2.2.1 --pattern '*.tar.zst' --pattern SHA256SUMS   # omit version for latest
-sha256sum -c SHA256SUMS
-tar --zstd -xf Typeless-2.2.1-arm64-omarchy.tar.zst
-cd Typeless-2.2.1-arm64-omarchy
-./install.sh --hyprland
-```
-
 ## Install with pacman
 
 Each release is also repackaged as an Arch package and published as a pacman
-repository, so it installs and upgrades like any other package. Add the
-repository once:
+repository on GitHub Pages, so it installs and upgrades like any other
+package. Add the repository once:
 
 ```bash
 sudo tee -a /etc/pacman.conf >/dev/null <<'EOF'
@@ -95,15 +97,18 @@ lets pacman accept them). Signing the repository with a key held in CI is the
 obvious improvement if that trust model is too loose. `typeless-bin` from the
 AUR conflicts, so remove it first — pacman will do it for you on install.
 
+The Package workflow deploys with GitHub Pages, so a fork needs Pages enabled
+once with **Source: GitHub Actions** in the repository settings.
+
 ### Requirements
 
-- aarch64 Linux with Wayland (tested: Omarchy, Hyprland 0.56, PipeWire)
+- aarch64 Linux with Wayland (tested: Omarchy, Hyprland 0.57, PipeWire)
 - Build: `base-devel`, `pkg-config`, `libpulse`, `libsecret`, `glib2`,
   `at-spi2-core`, `dbus`, `wayland`, `wayland-protocols`, `libarchive`
-  (`bsdtar`), `curl`, `python3`, Node.js 20+ (`npx`)
+  (`bsdtar`), `curl`, `python3`, `make`, Node.js 20+ (`npx`; CI uses 22)
 - Runtime: `wl-clipboard`, `at-spi2-core`, XWayland
 - Read access to `/dev/input/event*` and write access to `/dev/uinput`
-  (logind's `uaccess` ACLs or the `input` group)
+  (logind's `uaccess` ACLs, the package's udev rules, or the `input` group)
 
 ## What gets built
 
@@ -117,7 +122,9 @@ AUR conflicts, so remove it first — pacman will do it for you on install.
 | `libContextHelper.so` | `helpers/context-helper` | Focused app (Hyprland IPC), focused element / surrounding text / URL (AT-SPI) |
 | `libUtilHelper.so` | `helpers/util-helper` | Audio devices, ducking, sounds, device id, permission checks |
 | `libopusenc.so` | `helpers/libopusenc` | libopus 1.5.2 + libopusenc 0.2.1 + the app's wrapper API |
-| `typeless-atspi-helper` | `helpers/linux-shared` | Shared out-of-process AT-SPI helper |
+| `libopuschunk.so` | `helpers/libopuschunk` | Continuous-encoding chunk sessions (added by Typeless 2.5.0) |
+| `typeless-atspi-helper` | `helpers/linux-shared` | Shared out-of-process AT-SPI helper for `libInputHelper` |
+| `libtypeless-runtime.so` | `helpers/linux-shared` | Shutdown/spawn gate loaded by the 2.5.0 app |
 
 Each helper has its own `build.sh` and headless tests under `test/`.
 
@@ -132,6 +139,43 @@ Each helper has its own `build.sh` and headless tests under `test/`.
   entries, so the app relaunches itself once with `--ozone-platform=x11`
   (`TYPELESS_ALLOW_WAYLAND=1` disables this).
 
+## Tests
+
+The tests are headless and live in each helper's `test/` directory. They use
+[koffi](https://koffi.dev) to load the built `.so` exactly the way the app does:
+
+```bash
+# install the test dependency (package-lock.json is checked in)
+for f in helpers/*/test/package.json; do (cd "$(dirname "$f")" && npm ci); done
+
+# build all helpers (or run ./build.sh for the full app)
+./build.sh
+
+# shared AT-SPI helper: codec round trip + libtypeless-runtime gate
+helpers/linux-shared/build.sh test
+./helpers/linux-shared/test/build/a11y_client_test codec
+./helpers/linux-shared/test/build/runtime_test
+
+# context helper (needs a running AT-SPI bus)
+node helpers/context-helper/test/harness.mjs
+node helpers/context-helper/test/edge.mjs
+node helpers/context-helper/test/poll.mjs 10
+
+# input helper ABI (does not need /dev/uinput)
+node helpers/input-helper/test/abi_test.mjs
+
+# audio encoders
+node helpers/libopusenc/test/test.js
+node helpers/libopuschunk/test/test.js
+
+# util helper (needs a running PulseAudio/PipeWire server and secret-tool)
+node helpers/util-helper/test/test.js
+node helpers/util-helper/test/a11y_test.js
+
+# keyboard helper and end-to-end paste need /dev/uinput; see the header of each file
+node helpers/keyboard-helper/test/test.js
+```
+
 ## Differences from upstream behaviour
 
 - **Hotkeys don't grab the keyboard.** Upstream takes exclusive control of every
@@ -143,6 +187,9 @@ Each helper has its own `build.sh` and headless tests under `test/`.
   keys it doesn't know (e.g. `VoiceCommand`, `Fn`).
 - **Accessibility check** asks the AT-SPI bus directly instead of going through
   the helper process, which deadlocks while a Typeless window has focus.
+- **All helpers export the 2.5.0 shutdown hook** (`typeless_shutdown_a11y_client`)
+  and the app's `libtypeless-runtime.so` gate is reimplemented, so 2.5.0's native
+  runtime shutdown sequence succeeds.
 
 ## Mic mute button → dictation (`extras/mic-button`)
 
@@ -183,11 +230,17 @@ opens input devices that exist when it starts: start Wispr after the watcher
 ## Troubleshooting
 
 - **Orange border / box over the screen:** the floating bar window is missing
-  its rules — run `./install.sh --hyprland` and restart Typeless.
+  its rules. Manual install: run `./install.sh --hyprland`. Pacman install:
+  enable `/usr/share/typeless-omarchy/hypr/typeless.lua` as shown by the
+  post-install message. Then restart Typeless.
 - **App exits at start with `BadWindow`:** it's running on native Wayland; check
   that `patches/20-force-x11.sh` was applied (rebuild).
-- **Logs:** start `~/.local/opt/Typeless/typeless` from a terminal; the helpers
-  print to stderr. Mic watcher: `journalctl --user -u typeless-mic-button`.
+- **`AT-SPI helper did not exit` or a missing native library on 2.5.0:** rebuild
+  with the current helper sources; 2.5.0 loads `libtypeless-runtime.so` and
+  calls `typeless_shutdown_a11y_client` in each helper.
+- **Logs:** start `~/.local/opt/Typeless/typeless` (manual install) or
+  `/opt/Typeless/typeless` (pacman) from a terminal; the helpers print to
+  stderr. Mic watcher: `journalctl --user -u typeless-mic-button`.
 
 ## License
 
