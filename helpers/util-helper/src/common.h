@@ -67,10 +67,3 @@ struct CueWavPcm {
   std::vector<unsigned char> pcmBytes;
 };
 bool LoadCueWavPcmFile(const std::string& path, CueWavPcm* out, std::string* error);
-
-// ---- a11y_client.cpp -------------------------------------------------------
-namespace a11y_client {
-bool EnsureReady();
-int IsDesktopReachable();
-void Disconnect();
-}  // namespace a11y_client

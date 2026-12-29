@@ -61,14 +61,13 @@ UH_EXPORT int checkInputDevicesPermission() {
   return ProcessHasInputGroup();
 }
 
-// "Accessibility permission" on Linux = the AT-SPI desktop is reachable via
-// the typeless-atspi-helper child process.
+// "Accessibility permission" on Linux = the AT-SPI desktop bus is reachable.
 // The app polls this every 2 s on its main thread and raises an alert on a
-// single 0. Asking typeless-atspi-helper here (as the original does) can
-// deadlock: while a Typeless window has focus the helper makes AT-SPI calls
-// into Typeless itself, whose main thread is blocked in this very call, so
-// every check times out. "Is the desktop accessibility bus reachable" is
-// answered by the bus launcher directly, without involving our own process.
+// single 0. Asking a typeless-atspi-helper process here (as the original does)
+// can deadlock: while a Typeless window has focus it makes AT-SPI calls into
+// Typeless itself, whose main thread is blocked in this very call, so every
+// check times out. "Is the desktop accessibility bus reachable" is answered
+// by the bus launcher directly, without involving our own process.
 static std::atomic<int> g_lastAccessibility{0};
 static std::mutex g_a11yBusMutex;
 
