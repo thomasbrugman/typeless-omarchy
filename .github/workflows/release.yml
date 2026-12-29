@@ -30,7 +30,7 @@ jobs:
       publish: ${{ steps.upstream.outputs.publish }}
       version: ${{ steps.upstream.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Resolve upstream version
         id: upstream
@@ -72,7 +72,7 @@ jobs:
             libxdamage1 libxfixes3 libxrandr2 libpango-1.0-0 libcairo2 \
             libatspi2.0-0t64 libexpat1 libx11-xcb1 libxtst6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.upstream.outputs.publish == 'true'
         with:
           node-version: '22'

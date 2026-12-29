@@ -37,7 +37,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Resolve version
         id: version
@@ -91,14 +91,31 @@ jobs:
                 [ -L "$f" ] && cp --remove-destination "$(readlink -f "$f")" "$f"
               done
             '
+          # A plain landing page, so the repository URL is not a 404.
+          cat > build/public/index.html <<EOF
+          <!doctype html>
+          <html lang="en">
+          <head><meta charset="utf-8"><title>typeless-omarchy pacman repository</title></head>
+          <body>
+          <h1>typeless-omarchy pacman repository</h1>
+          <p>Unofficial arm64 builds of Typeless for Omarchy/Hyprland. Latest packaged release: <code>${VERSION}</code>.</p>
+          <p>Add this repository to <code>/etc/pacman.conf</code>:</p>
+          <pre>[typeless-omarchy]
+          SigLevel = Optional TrustAll
+          Server = https://thomasbrugman.github.io/typeless-omarchy</pre>
+          <p>Then run <code>sudo pacman -Sy &amp;&amp; omarchy pkg add typeless-omarchy-bin</code>.</p>
+          <p>Source and manual downloads: <a href="https://github.com/thomasbrugman/typeless-omarchy">github.com/thomasbrugman/typeless-omarchy</a>.</p>
+          </body>
+          </html>
+          EOF
           ls -lh build/public
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: build/public
 
       - name: Deploy the repository
         id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
