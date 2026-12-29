@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the arm64 reimplementation of libopuschunk.so, the continuous-
 # encoding chunk session backend that Typeless 2.5.0 bundles in
-# resources/lib/libopuschunk. It reuses the static libopus + libopusenc that
+# resources/lib/libopuschunk. It reuses the static libopus that
 # helpers/libopusenc/build.sh already builds.
 #
 # Output: ../out/libopuschunk/build/linux/arm64/libopuschunk.so
@@ -31,7 +31,7 @@ mkdir -p "$OUT_DIR"
   -Wl,--no-undefined -Wl,--as-needed \
   -Wl,--version-script="$HERE/exports.map" \
   -o "$OUT_DIR/libopuschunk.so" "$HERE/src/libopuschunk.c" \
-  "$PREFIX/lib/libopusenc.a" "$PREFIX/lib/libopus.a" -lm
+  "$PREFIX/lib/libopus.a" -lm
 
 echo ">> built $OUT_DIR/libopuschunk.so"
 file "$OUT_DIR/libopuschunk.so"
