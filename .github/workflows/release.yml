@@ -114,7 +114,7 @@ jobs:
 
           The bundle is Typeless $VERSION, taken from the vendor's own package and
           checked against the sha512 on their update feed. The x64 Electron runtime
-          is replaced with the matching arm64 build, and the six native helpers are
+          is replaced with the matching arm64 build, and the native helpers are
           the arm64 reimplementations in this repository. Typeless itself is
           proprietary and isn't part of the source here.
 

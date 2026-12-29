@@ -187,9 +187,11 @@ node helpers/keyboard-helper/test/test.js
   keys it doesn't know (e.g. `VoiceCommand`, `Fn`).
 - **Accessibility check** asks the AT-SPI bus directly instead of going through
   the helper process, which deadlocks while a Typeless window has focus.
-- **All helpers export the 2.5.0 shutdown hook** (`typeless_shutdown_a11y_client`)
-  and the app's `libtypeless-runtime.so` gate is reimplemented, so 2.5.0's native
-  runtime shutdown sequence succeeds.
+- **The 2.5.0 native runtime is supported.** `libContextHelper`, `libInputHelper`
+  and `libUtilHelper` export the 2.5.0 shutdown hook
+  (`typeless_shutdown_a11y_client`), and the app's `libtypeless-runtime.so`
+  shutdown/spawn gate is reimplemented, so 2.5.0's native runtime setup and
+  shutdown sequence succeed.
 
 ## Mic mute button → dictation (`extras/mic-button`)
 
