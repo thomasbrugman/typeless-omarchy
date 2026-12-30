@@ -143,6 +143,12 @@ Each helper has its own `build.sh` and headless tests under `test/`.
   `ELECTRON_OZONE_PLATFORM_HINT=wayland` and Typeless rewrites its own launcher
   entries, so the app relaunches itself once with `--ozone-platform=x11`
   (`TYPELESS_ALLOW_WAYLAND=1` disables this).
+- `30-hide-floating-bar-when-idle.sh` — Typeless keeps its transparent 750x500
+  floating-bar window mapped for the whole session and hides it only with an
+  XShape region. Map it only while the renderer reports UI rects and unmap it
+  (`hide()`) when idle, so it stops showing up as an invisible "Status" window in
+  Hyprland screen-share / screen-recording pickers. `backgroundThrottling` is
+  disabled for the bar so its 100 ms position polling keeps running while hidden.
 
 ## Tests
 
@@ -205,6 +211,13 @@ node helpers/keyboard-helper/test/test.js
   a budget. `libContextHelper` also provides the optional
   `getFocusedAppIdentityAsync` binding the 2.10.0 app probes for when context
   collection is disabled.
+- **The floating bar is unmapped while idle.** This port hides the bar's
+  XWayland window when it has no UI to show, so screen-recording / screen-share
+  window pickers don't list a phantom invisible window. Its Hyprland rule uses
+  `no_follow_mouse = true` instead of `no_focus = true` (which also blocks
+  pointer input on Hyprland 0.57), and the rules file restores focus to the
+  previous window after a bar click so the transcript still goes to the app you
+  were dictating into.
 
 ## Mic mute button → dictation (`extras/mic-button`)
 
@@ -252,6 +265,16 @@ opens input devices that exist when it starts: start Wispr after the watcher
   an older install without `no_blur = true`, so Hyprland blurs the transparent
   750x500 canvas. Update `~/.config/hypr/typeless.lua` (re-run
   `./install.sh --hyprland`, or update the package) and reload Hyprland.
+- **Done / Dismiss on the floating bar do nothing:** the installed rule still
+  has `no_focus = true`; Hyprland's `no_focus` also excludes the window from
+  pointer hit-testing. Update `~/.config/hypr/typeless.lua`, reload Hyprland,
+  and restart Typeless. The rule now uses `no_follow_mouse = true` and restores
+  focus after a click.
+- **A blank "Status" / "Typeless-floating-bar" window appears in the screen
+  recording picker:** the bar's transparent XWayland canvas is mapped while idle
+  (older build without `patches/30-hide-floating-bar-when-idle.sh`). Rebuild /
+  update the package so the window is unmapped whenever the bar has nothing to
+  draw.
 - **App exits at start with `BadWindow`:** it's running on native Wayland; check
   that `patches/20-force-x11.sh` was applied (rebuild).
 - **`AT-SPI helper did not exit` or a missing native library on 2.5.0+:** rebuild

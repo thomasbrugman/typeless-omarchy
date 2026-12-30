@@ -8,7 +8,7 @@
 pkgname=typeless-omarchy-bin
 # The Package workflow rewrites pkgver and sha256sums from the release it packages.
 pkgver=2.10.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Unofficial arm64 build of Typeless (AI voice dictation) for Omarchy/Hyprland'
 arch=('aarch64')
 url='https://github.com/thomasbrugman/typeless-omarchy'
