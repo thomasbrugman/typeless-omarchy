@@ -213,9 +213,10 @@ node helpers/keyboard-helper/test/test.js
   collection is disabled.
 - **The floating bar is unmapped while idle.** This port hides the bar's
   XWayland window when it has no UI to show, so screen-recording / screen-share
-  window pickers don't list a phantom invisible window. Its Hyprland rule uses
-  `no_follow_mouse = true` instead of `no_focus = true` (which also blocks
-  pointer input on Hyprland 0.57), and the rules file restores focus to the
+  window pickers don't list a phantom invisible window. While the bar is
+  visible, its Hyprland rule keeps `no_focus = true` so the transparent 750x500
+  canvas stays click-through; a 50 ms Lua timer clears `no_focus` only while the
+  pointer is inside the pill hitbox, and the rules file restores focus to the
   previous window after a bar click so the transcript still goes to the app you
   were dictating into.
 
@@ -265,11 +266,16 @@ opens input devices that exist when it starts: start Wispr after the watcher
   an older install without `no_blur = true`, so Hyprland blurs the transparent
   750x500 canvas. Update `~/.config/hypr/typeless.lua` (re-run
   `./install.sh --hyprland`, or update the package) and reload Hyprland.
-- **Done / Dismiss on the floating bar do nothing:** the installed rule still
-  has `no_focus = true`; Hyprland's `no_focus` also excludes the window from
-  pointer hit-testing. Update `~/.config/hypr/typeless.lua`, reload Hyprland,
-  and restart Typeless. The rule now uses `no_follow_mouse = true` and restores
-  focus after a click.
+- **Done / Dismiss on the floating bar do nothing:** the installed rule has
+  `no_focus = true` without the pill-hitbox timer (Hyprland's `no_focus` also
+  excludes the window from pointer hit-testing). Update
+  `~/.config/hypr/typeless.lua` and reload Hyprland. The current rule keeps the
+  canvas click-through and temporarily allows pointer input only over the pill.
+- **The mouse is dead over a large rectangle while dictating:** the rule has
+  `no_focus` cleared for the whole window, so Hyprland routes the full 750x500
+  canvas to Typeless even though only the pill is drawn. Update
+  `~/.config/hypr/typeless.lua` and reload Hyprland so only the pill hitbox
+  receives input.
 - **A blank "Status" / "Typeless-floating-bar" window appears in the screen
   recording picker:** the bar's transparent XWayland canvas is mapped while idle
   (older build without `patches/30-hide-floating-bar-when-idle.sh`). Rebuild /
