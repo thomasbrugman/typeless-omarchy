@@ -1,5 +1,6 @@
-// Loads libInputHelper.so exactly like Typeless' main process does (koffi 2.14.1,
-// same prototypes / async flags / callback type) and exercises the exports that
+// Loads libInputHelper.so exactly like Typeless 2.10.0's main process does
+// (koffi, same prototypes / timeout argument / async flags / callback type) and
+// exercises the exports that
 // cannot type into the user's session. Keystroke-sending exports are covered by
 // e2e_test.mjs, which only runs with a grabbed virtual keyboard.
 import { createRequire } from 'node:module';
@@ -20,9 +21,9 @@ const f = {
   deleteBackward: lib.func('int32_t deleteBackward(int32_t count)'),
   getSelectedText: lib.func('getSelectedText', 'str', []),
   getCurrentInputState: lib.func('getCurrentInputState', 'str', []),
-  getSelectedTextBySimulateCopyAsync: lib.func('getSelectedTextBySimulateCopyAsync', 'void', [cbPtr], { async: true }),
-  getSelectedTextAsync: lib.func('getSelectedTextAsync', 'void', [cbPtr], { async: true }),
-  getCurrentInputStateAsync: lib.func('getCurrentInputStateAsync', 'void', [cbPtr], { async: true }),
+  getSelectedTextBySimulateCopyAsync: lib.func('getSelectedTextBySimulateCopyAsync', 'void', ['int32_t', cbPtr], { async: true }),
+  getSelectedTextAsync: lib.func('getSelectedTextAsync', 'void', ['int32_t', cbPtr], { async: true }),
+  getCurrentInputStateAsync: lib.func('getCurrentInputStateAsync', 'void', ['int32_t', cbPtr], { async: true }),
   cleanup: lib.func('cleanup_input_helper', 'void', [], { async: true }),
   shutdownA11y: lib.func('typeless_shutdown_a11y_client', 'int32_t', [], { async: true }),
   recover: lib.func('recover_input_helper_after_resume', 'void', []),
@@ -44,7 +45,7 @@ function invokeStringCallback(fn, timeoutMs) {
       if (!done) { clearTimeout(timer); done = true; resolve({ value: value || '', timedOut: false, calls, mainThread: true }); }
       if (ptr) { koffi.unregister(ptr); ptr = null; }
     }, cbPtr);
-    fn(ptr);
+    fn(timeoutMs, ptr);
   });
 }
 
@@ -116,7 +117,7 @@ async function main() {
   assert.equal(after.timedOut, false);
   console.log('ok   cleanup_input_helper; post-cleanup calls still resolve');
 
-  // 2.5.0 app ABI: the Linux runtime shutdown hook must exist and report 1.
+  // 2.5.0+ app ABI: the Linux runtime shutdown hook must exist and report 1.
   assert.equal(await f.shutdownA11y(), 1);
   console.log('ok   typeless_shutdown_a11y_client -> 1');
 }

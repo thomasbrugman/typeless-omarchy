@@ -272,13 +272,14 @@ static char *extract_page_title(const char *window_title) {
 // getFocusedAppInfo JSON
 // ---------------------------------------------------------------------------
 
-char *build_app_info_json(void) {
+char *build_app_info_json(int timeout_ms) {
     int64_t t0 = now_ms();
+    int budget = timeout_ms > 0 ? timeout_ms : 300;
     fg_window_t w;
-    int r = hypr_active_window(&w, 300);
+    int r = hypr_active_window(&w, budget);
     if (r < 0) {
         // Not on Hyprland (or IPC broken): fall back to the AT-SPI active window.
-        if (!a11y_active_window(&w, 300)) r = 0;
+        if (!a11y_active_window(&w, budget)) r = 0;
         else r = 1;
     }
     if (r <= 0 || w.pid <= 0) {
@@ -302,7 +303,8 @@ char *build_app_info_json(void) {
 
     char *web_url = NULL, *web_title = NULL;
     if (browser && w.pid != getpid()) {
-        web_url = a11y_browser_url(w.pid, w.title, 250);
+        int url_budget = budget < 250 ? budget : 250;
+        web_url = a11y_browser_url(w.pid, w.title, url_budget);
         web_title = extract_page_title(w.title);
     }
 

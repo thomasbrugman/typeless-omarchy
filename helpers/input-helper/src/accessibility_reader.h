@@ -18,7 +18,9 @@ struct InputState {
 
 void Initialize();  // make sure the AT-SPI helper is (being) started
 InputState GetCurrentInputState();
+InputState GetCurrentInputState(int timeoutMs);
 std::string GetSelectedText();
+std::string GetSelectedText(int timeoutMs);
 std::string ToJson(const InputState &state);
 void RecoverAfterResume();
 void Cleanup();

@@ -22,4 +22,4 @@ char *proc_fallback_name(int pid);         // argv[0] basename or comm, "" if un
 char *path_basename(const char *path);
 
 // Builds the getFocusedAppInfo JSON (always a valid JSON object string).
-char *build_app_info_json(void);
+char *build_app_info_json(int timeout_ms);

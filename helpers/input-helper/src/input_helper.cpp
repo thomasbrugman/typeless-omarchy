@@ -1,4 +1,5 @@
-// Exported C ABI of libInputHelper.so (interoperable arm64 reimplementation for Typeless 2.2.0).
+// Exported C ABI of libInputHelper.so (interoperable arm64 reimplementation,
+// matching the 2.10.0 Linux koffi bindings).
 //
 // JS binding (koffi 2.14.1, bootstrapPrimaryInstance ~7700-7960). The app passes
 // `{async: true}` as a 4th lib.func() argument, which koffi ignores: every call
@@ -9,9 +10,9 @@
 //   int32 deleteBackward(int32 count)           0 ok, -1 bad count, -2 failed, -3 exception
 //   str   getSelectedText()                     (JS doesn't call it)
 //   str   getCurrentInputState()                (JS doesn't call it)
-//   void  getSelectedTextAsync(cb)              cb(str) once: selected text or ""
-//   void  getCurrentInputStateAsync(cb)         cb(str) once: JSON (see ToJson)
-//   void  getSelectedTextBySimulateCopyAsync(cb) cb(str) once: copied text or ""
+//   void  getSelectedTextAsync(int timeoutMs, cb)              cb(str) once: selected text or ""
+//   void  getCurrentInputStateAsync(int timeoutMs, cb)         cb(str) once: JSON (see ToJson)
+//   void  getSelectedTextBySimulateCopyAsync(int timeoutMs, cb) cb(str) once: copied text or ""
 //   void  cleanup_input_helper()
 //   void  recover_input_helper_after_resume()
 //   int32 warmup_voice_ime() / restore_voice_ime()  1 = IME active/restored
@@ -252,7 +253,7 @@ EXPORT const char *testTSFFunction()
     return ReturnString(TestTsfJson());
 }
 
-EXPORT void getSelectedTextAsync(InputHelperCallback callback)
+EXPORT void getSelectedTextAsync(int32_t timeout_ms, InputHelperCallback callback)
 {
     if (!callback) {
         Log("[InputHelper] ERROR: callback is nullptr");
@@ -262,10 +263,10 @@ EXPORT void getSelectedTextAsync(InputHelperCallback callback)
         AccessibilityReader::Initialize();
         AsyncExecutor::PostWithEvict(
             AsyncExecutor::TaskKind::SelectedText,
-            [callback] {
+            [callback, timeout_ms] {
                 std::string text;
                 try {
-                    text = AccessibilityReader::GetSelectedText();
+                    text = AccessibilityReader::GetSelectedText(timeout_ms);
                 } catch (...) {
                     text.clear();
                 }
@@ -278,7 +279,7 @@ EXPORT void getSelectedTextAsync(InputHelperCallback callback)
     }
 }
 
-EXPORT void getCurrentInputStateAsync(InputHelperCallback callback)
+EXPORT void getCurrentInputStateAsync(int32_t timeout_ms, InputHelperCallback callback)
 {
     if (!callback) {
         Log("[InputHelper] ERROR: callback is nullptr");
@@ -288,10 +289,10 @@ EXPORT void getCurrentInputStateAsync(InputHelperCallback callback)
         AccessibilityReader::Initialize();
         AsyncExecutor::PostWithEvict(
             AsyncExecutor::TaskKind::InputState,
-            [callback] {
+            [callback, timeout_ms] {
                 std::string json;
                 try {
-                    AccessibilityReader::InputState state = AccessibilityReader::GetCurrentInputState();
+                    AccessibilityReader::InputState state = AccessibilityReader::GetCurrentInputState(timeout_ms);
                     json = AccessibilityReader::ToJson(state);
                     Log("[InputHelper] getCurrentInputStateAsync valid=%s error=%s jsonBytes=%zu",
                         state.valid ? "true" : "false", state.error.c_str(), json.size());
@@ -307,8 +308,9 @@ EXPORT void getCurrentInputStateAsync(InputHelperCallback callback)
     }
 }
 
-EXPORT void getSelectedTextBySimulateCopyAsync(InputHelperCallback callback)
+EXPORT void getSelectedTextBySimulateCopyAsync(int32_t timeout_ms, InputHelperCallback callback)
 {
+    (void)timeout_ms;  // clipboard polling has its own short deadline
     if (!callback) {
         Log("[InputHelper] ERROR: callback is nullptr");
         return;

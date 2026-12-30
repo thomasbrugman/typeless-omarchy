@@ -8,9 +8,11 @@
 //   void  recover_context_helper_after_resume(void)
 //   void  free_string(const char *)                           frees our malloc()ed strings
 //   char *getFocusedAppInfo(void)                             malloc()ed JSON
-//   void  getFocusedAppInfoAsync(void (*cb)(const char *))
+//   void  getFocusedAppInfoAsync(int timeoutMs, void (*cb)(const char *))
 //   char *getFocusedElementInfo(void)                         malloc()ed JSON
-//   void  getFocusedElementInfoAsync(void (*cb)(const char *))
+//   void  getFocusedElementInfoAsync(int timeoutMs, void (*cb)(const char *))
+//   void  getFocusedAppIdentityAsync(int timeoutMs, void (*cb)(const char *))
+//     (optional binding the 2.10.0 app probes on Linux; same app-only payload)
 //   char *getFocusedElementRelatedContent(int before, int after, int timeoutMs)
 //   void  getFocusedElementRelatedContentAsync(int, int, int, void (*cb)(const char *))
 //   char *getFocusedVisibleText(int maxLength, int timeoutMs)  plain text
@@ -69,8 +71,8 @@ static bool g_warmed;
 
 static char *run_job(const job *j) {
     switch (j->kind) {
-    case K_APP: return build_app_info_json();
-    case K_ELEM: return a11y_focus_snapshot_json(300);
+    case K_APP: return build_app_info_json(j->a);
+    case K_ELEM: return a11y_focus_snapshot_json(j->a > 0 ? j->a : 300);
     case K_RELATED: return a11y_related_content_json(j->a, j->b, j->c);
     case K_VISIBLE: return a11y_visible_text(j->a, j->b);
     case K_WARMUP: a11y_desktop_reachable(); return NULL;
@@ -250,21 +252,28 @@ EXPORT void recover_context_helper_after_resume(void) { a11y_recover_after_resum
 EXPORT void free_string(const char *s) { free((void *)s); }
 
 EXPORT char *getFocusedAppInfo(void) {
-    char *s = build_app_info_json();
+    char *s = build_app_info_json(300);
     return s ? s : xstrdup("{}");
 }
 
-EXPORT void getFocusedAppInfoAsync(str_cb cb) {
+EXPORT void getFocusedAppInfoAsync(int timeout_ms, str_cb cb) {
     if (!cb || atomic_load(&g_shutting_down)) return;
     warmup_once();
-    post(&g_wapp, "ctxh-app", K_APP, 0, 0, 0, cb);
+    post(&g_wapp, "ctxh-app", K_APP, timeout_ms, 0, 0, cb);
+}
+
+// 2.10.0's optional Linux identity-only binding. The app only appends app
+// identity here when context collection is disabled; our app-info payload is
+// app metadata only (no focused element or text), so it serves both calls.
+EXPORT void getFocusedAppIdentityAsync(int timeout_ms, str_cb cb) {
+    getFocusedAppInfoAsync(timeout_ms, cb);
 }
 
 EXPORT char *getFocusedElementInfo(void) { return a11y_focus_snapshot_json(300); }
 
-EXPORT void getFocusedElementInfoAsync(str_cb cb) {
+EXPORT void getFocusedElementInfoAsync(int timeout_ms, str_cb cb) {
     if (!cb || atomic_load(&g_shutting_down)) return;
-    post(&g_wa11y, "ctxh-a11y", K_ELEM, 0, 0, 0, cb);
+    post(&g_wa11y, "ctxh-a11y", K_ELEM, timeout_ms, 0, 0, cb);
 }
 
 EXPORT char *getFocusedElementRelatedContent(int before, int after, int timeout_ms) {

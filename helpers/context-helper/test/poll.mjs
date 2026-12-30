@@ -5,8 +5,8 @@ const require = createRequire(import.meta.url);
 const koffi = require('koffi');
 const lib = koffi.load(new URL('../../out/context-helper/build/linux/arm64/libContextHelper.so', import.meta.url).pathname);
 const cbPtr = koffi.pointer(koffi.proto('void CStringCallback(str)'));
-const appAsync = lib.func('getFocusedAppInfoAsync', 'void', [cbPtr], { async: true });
-const elemAsync = lib.func('getFocusedElementInfoAsync', 'void', [cbPtr], { async: true });
+const appAsync = lib.func('getFocusedAppInfoAsync', 'void', ['int32_t', cbPtr], { async: true });
+const elemAsync = lib.func('getFocusedElementInfoAsync', 'void', ['int32_t', cbPtr], { async: true });
 const visAsync = lib.func('getFocusedVisibleTextAsync', 'void', ['int32_t', 'int32_t', cbPtr], { async: true });
 const relAsync = lib.func('getFocusedElementRelatedContentAsync', 'void', ['int32_t', 'int32_t', 'int32_t', cbPtr], { async: true });
 const enhance = lib.func('setFocusedWindowEnhancedUserInterface', 'int32_t', []);
@@ -35,16 +35,16 @@ const rss0 = process.memoryUsage().rss;
 const end = Date.now() + secs * 1000;
 let tick = 0;
 while (Date.now() < end) {
-  await call(appAsync, [], 500);
+  await call(appAsync, [500], 500);
   if (tick++ % 3 === 0) {
     const t0 = performance.now();
     enhance();
     maxMainBlock = Math.max(maxMainBlock, performance.now() - t0);
     await new Promise((r) => setTimeout(r, 30));
-    const app = await call(appAsync, [], 500);
+    const app = await call(appAsync, [500], 500);
     await Promise.all([
       call(visAsync, [20000, 2000], 2000, false),
-      call(elemAsync, [], 500).then(() => call(relAsync, [1000, 1000, 500], 500)),
+      call(elemAsync, [500], 500).then(() => call(relAsync, [1000, 1000, 500], 500)),
     ]);
   }
   await new Promise((r) => setTimeout(r, 1000));

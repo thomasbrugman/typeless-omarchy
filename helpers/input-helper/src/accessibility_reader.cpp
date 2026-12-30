@@ -37,7 +37,12 @@ void Initialize()
 
 InputState GetCurrentInputState()
 {
-    A11yBridge::Result r = A11yBridge::ReadFocusedInputState(kReadTimeoutMs);
+    return GetCurrentInputState(kReadTimeoutMs);
+}
+
+InputState GetCurrentInputState(int timeoutMs)
+{
+    A11yBridge::Result r = A11yBridge::ReadFocusedInputState(timeoutMs > 0 ? timeoutMs : kReadTimeoutMs);
     if (!r.ok) {
         std::string reason = !r.failReason.empty() ? r.failReason
                              : !r.error.empty()    ? r.error
@@ -62,7 +67,12 @@ InputState GetCurrentInputState()
 
 std::string GetSelectedText()
 {
-    A11yBridge::Result r = A11yBridge::ReadFocusedInputState(kReadTimeoutMs);
+    return GetSelectedText(kReadTimeoutMs);
+}
+
+std::string GetSelectedText(int timeoutMs)
+{
+    A11yBridge::Result r = A11yBridge::ReadFocusedInputState(timeoutMs > 0 ? timeoutMs : kReadTimeoutMs);
     if (!r.ok) return std::string();
     JsonValue payload;
     if (!JsonParse(r.payload, payload)) return std::string();

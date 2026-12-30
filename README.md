@@ -15,8 +15,8 @@ current version from Typeless's update feed, downloads the official `.deb` and
 verifies it against the feed's sha512, swaps in the matching arm64 Electron
 runtime, rebuilds the native modules, and patches the app bundle. If a future
 release changes the bundle layout, the patches fail loudly rather than shipping a
-half-ported app. Pin a release with `./build.sh 2.5.0` or
-`TYPELESS_VERSION=2.5.0`.
+half-ported app. Pin a release with `./build.sh 2.10.0` or
+`TYPELESS_VERSION=2.10.0`.
 
 **No Typeless code or binaries are in this repo.** `build.sh` downloads the official
 package from Typeless's own update feed at build time (verified against the
@@ -46,7 +46,7 @@ Typeless's update feed every 6 hours and, when a version it has not published
 yet appears, builds it on an aarch64 runner and publishes a release with **the
 same version number Typeless uses** (upstream `3.0` → release tag `3.0`). The
 `.deb` is still fetched from the vendor and checked against the feed's sha512;
-only the arm64 runtime and helpers are ours.
+only the arm64 runtime, native modules and helpers are ours.
 
 Installing a published build means no toolchain and no compile:
 
@@ -105,7 +105,11 @@ once with **Source: GitHub Actions** in the repository settings.
 - aarch64 Linux with Wayland (tested: Omarchy, Hyprland 0.57, PipeWire)
 - Build: `base-devel`, `pkg-config`, `libpulse`, `libsecret`, `glib2`,
   `at-spi2-core`, `dbus`, `wayland`, `wayland-protocols`, `libarchive`
-  (`bsdtar`), `curl`, `python3`, `make`, Node.js 20+ (`npx`; CI uses 22)
+  (`bsdtar`), `curl`, `python3`, `make`, Node.js 20+ (`npx`; CI uses 22).
+  When WiseLibs has no arm64 prebuild for the bundled `better-sqlite3`
+  version and Electron ABI, `build.sh` compiles that exact version from source
+  with `node-gyp` and Electron's headers, which also needs `g++` and network
+  access to the npm registry and `electronjs.org`.
 - Runtime: `wl-clipboard`, `at-spi2-core`, XWayland
 - Read access to `/dev/input/event*` and write access to `/dev/uinput`
   (logind's `uaccess` ACLs, the package's udev rules, or the `input` group)
@@ -115,8 +119,9 @@ once with **Source: GitHub Actions** in the repository settings.
 | Piece | Source | Notes |
 |---|---|---|
 | Electron runtime | electron/electron releases | Same version as upstream (detected from the `.deb`), fuses mirrored |
-| `better-sqlite3` | WiseLibs prebuilds | Matched to the Electron ABI |
-| `koffi` | bundled in the app | Its `linux_arm64` build is already in `app.asar` |
+| `better-sqlite3` | WiseLibs prebuild, or the bundled version from npm | Matched to the Electron ABI; built with `node-gyp` when WiseLibs has no arm64 prebuild for that ABI |
+| `@libsql/linux-arm64-gnu` | bundled in the app | Upstream's arm64 addon is kept; the x64/musl addons are dropped |
+| `koffi` | bundled in the app | Its `linux_arm64` build is already in `app.asar`; the other platforms are dropped |
 | `libKeyboardHelper.so` | `helpers/keyboard-helper` | Global hotkeys from evdev |
 | `libInputHelper.so` + `typeless-clipboard` | `helpers/input-helper` | Text insertion: clipboard + Ctrl+V (Ctrl+Shift+V in terminals) through a uinput keyboard, clipboard restored afterwards |
 | `libContextHelper.so` | `helpers/context-helper` | Focused app (Hyprland IPC), focused element / surrounding text / URL (AT-SPI) |
@@ -124,7 +129,7 @@ once with **Source: GitHub Actions** in the repository settings.
 | `libopusenc.so` | `helpers/libopusenc` | libopus 1.5.2 + libopusenc 0.2.1 + the app's wrapper API |
 | `libopuschunk.so` | `helpers/libopuschunk` | Continuous-encoding chunk sessions (added by Typeless 2.5.0) |
 | `typeless-atspi-helper` | `helpers/linux-shared` | Shared out-of-process AT-SPI helper for `libInputHelper` |
-| `libtypeless-runtime.so` | `helpers/linux-shared` | Shutdown/spawn gate loaded by the 2.5.0 app |
+| `libtypeless-runtime.so` | `helpers/linux-shared` | Shutdown/spawn gate loaded by the 2.5.0+ app |
 
 Each helper has its own `build.sh` and headless tests under `test/`.
 
@@ -187,11 +192,19 @@ node helpers/keyboard-helper/test/test.js
   keys it doesn't know (e.g. `VoiceCommand`, `Fn`).
 - **Accessibility check** asks the AT-SPI bus directly instead of going through
   the helper process, which deadlocks while a Typeless window has focus.
-- **The 2.5.0 native runtime is supported.** `libContextHelper`, `libInputHelper`
+- **The 2.5.0+ native runtime is supported.** `libContextHelper`, `libInputHelper`
   and `libUtilHelper` export the 2.5.0 shutdown hook
   (`typeless_shutdown_a11y_client`), and the app's `libtypeless-runtime.so`
-  shutdown/spawn gate is reimplemented, so 2.5.0's native runtime setup and
+  shutdown/spawn gate is reimplemented, so the native runtime setup and
   shutdown sequence succeed.
+- **The 2.10.0 helper ABI is supported.** The async context/input calls in
+  2.10.0 pass a timeout first (`getFocusedAppInfoAsync`,
+  `getFocusedElementInfoAsync`, `getSelectedTextAsync`,
+  `getCurrentInputStateAsync`, `getSelectedTextBySimulateCopyAsync`); the
+  helpers accept that ABI and use the timeout where the underlying reader has
+  a budget. `libContextHelper` also provides the optional
+  `getFocusedAppIdentityAsync` binding the 2.10.0 app probes for when context
+  collection is disabled.
 
 ## Mic mute button → dictation (`extras/mic-button`)
 
@@ -241,8 +254,8 @@ opens input devices that exist when it starts: start Wispr after the watcher
   `./install.sh --hyprland`, or update the package) and reload Hyprland.
 - **App exits at start with `BadWindow`:** it's running on native Wayland; check
   that `patches/20-force-x11.sh` was applied (rebuild).
-- **`AT-SPI helper did not exit` or a missing native library on 2.5.0:** rebuild
-  with the current helper sources; 2.5.0 loads `libtypeless-runtime.so` and
+- **`AT-SPI helper did not exit` or a missing native library on 2.5.0+:** rebuild
+  with the current helper sources; the app loads `libtypeless-runtime.so` and
   calls `typeless_shutdown_a11y_client` in each helper.
 - **Logs:** start `~/.local/opt/Typeless/typeless` (manual install) or
   `/opt/Typeless/typeless` (pacman) from a terminal; the helpers print to

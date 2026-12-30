@@ -24,7 +24,7 @@ const InputHelperCallback = koffi.proto('void InputHelperCallback(str)');
 const cbPtr = koffi.pointer(InputHelperCallback);
 const insertText = lib.func('insertText', 'int32_t', ['str'], { async: true });
 const insertRichText = lib.func('insertRichText', 'int32_t', ['str', 'str'], { async: true });
-const copyAsync = lib.func('getSelectedTextBySimulateCopyAsync', 'void', [cbPtr], { async: true });
+const copyAsync = lib.func('getSelectedTextBySimulateCopyAsync', 'void', ['int32_t', cbPtr], { async: true });
 const cleanup = lib.func('cleanup_input_helper', 'void', [], { async: true });
 const warmup = lib.func('warmup_voice_ime', 'int32_t', [], { async: true });
 
@@ -179,7 +179,7 @@ function copyWithFakeApp(respondWith) {
       if (!done) { done = true; clearTimeout(timer); clearInterval(watcher); resolve({ value: v || '', timedOut: false }); }
       if (ptr) { koffi.unregister(ptr); ptr = null; }
     }, cbPtr);
-    copyAsync(ptr);
+    copyAsync(2500, ptr);
   });
 }
 

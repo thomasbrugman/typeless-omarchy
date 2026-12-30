@@ -14,9 +14,9 @@ void cleanup_context_helper(void);
 void recover_context_helper_after_resume(void);
 void free_string(const char *);
 char *getFocusedAppInfo(void);
-void getFocusedAppInfoAsync(void (*)(const char *));
+void getFocusedAppInfoAsync(int, void (*)(const char *));
 char *getFocusedElementInfo(void);
-void getFocusedElementInfoAsync(void (*)(const char *));
+void getFocusedElementInfoAsync(int, void (*)(const char *));
 char *getFocusedElementRelatedContent(int, int, int);
 void getFocusedElementRelatedContentAsync(int, int, int, void (*)(const char *));
 char *getFocusedVisibleText(int, int);
@@ -36,8 +36,8 @@ static void *hammer(void *arg) {
     unsigned seed = (unsigned)id * 7919u;
     while (!stop) {
         switch (rand_r(&seed) % 9) {
-        case 0: getFocusedAppInfoAsync(cb); break;
-        case 1: getFocusedElementInfoAsync(cb); break;
+        case 0: getFocusedAppInfoAsync(500, cb); break;
+        case 1: getFocusedElementInfoAsync(500, cb); break;
         case 2: getFocusedElementRelatedContentAsync(500, 500, 400, cb); break;
         case 3: getFocusedVisibleTextAsync(2000, 800, cb); break;
         case 4: free_string(getFocusedAppInfo()); break;
